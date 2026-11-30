@@ -6,7 +6,7 @@
 | | |
 |---|---|
 | **Demo video** | _add link_ |
-| **Live app** | _add link_ |
+| **Live app** | **https://rahbar.vercel.app** |
 | **Category fit** | Agents of Change · **Best Local Solution** · **Accessibility & Inclusion** |
 | **Agent type** | Single tool-using **voice agent** (speech in, speech out) that drives a browser-automation executor, with a human approval step before anything is submitted |
 | **Google Cloud credits** | See [Google Cloud usage](#google-cloud-usage) |
@@ -59,11 +59,11 @@ Rahbar replaces the form, the jargon and the middleman with an agent you can **t
 |---|---|
 | **Idea & Uniqueness** | Brings agents to a real, recurring, nationwide chore that today depends on paid intermediaries. Voice-first filing in Urdu and Pashto on the official FBR portal. |
 | **End-to-End Functionality** | Covers the whole path from sign-up through the voice interview, reconciliation check, IRIS login, form filling and draft save, to user-approved submission. Nothing stops at a mock-up. |
-| **UI/UX** | Speak instead of type. A live progress screen with real IRIS screenshots, an in-app CAPTCHA box, a clear tax review, and Submit / Keep as draft buttons. Light and dark themes. |
-| **Shippability** | Next.js frontend, Python voice agent on LiveKit Cloud, Dockerised FastAPI + Playwright automation server, MongoDB for users and automation stats. Deployment configs (Dockerfiles, `railway.json`) are in the repo. |
+| **UI/UX** | Speak instead of type. Live on-screen captions of the conversation, a progress screen with real IRIS screenshots, an in-app CAPTCHA box, a clear tax review, and Submit / Keep as draft buttons. Light and dark themes. |
+| **Shippability** | Live at [rahbar.vercel.app](https://rahbar.vercel.app). Next.js frontend, Python voice agent on LiveKit Cloud, Dockerised FastAPI + Playwright automation server, MongoDB for users and automation stats. Deployment configs (Dockerfiles, `railway.json`) are in the repo. |
 | **Use of Agents** | A multimodal **voice agent** (speech-to-text, LLM with tool calling, text-to-speech) that validates data with tools and triggers a browser-automation executor. Human in the loop before any irreversible action. |
 | **Local Solution award** | Built specifically for Pakistan's FBR IRIS 114(1) return and wealth statement, in Urdu and Pashto. |
-| **Accessibility & Inclusion award** | Usable by people who cannot read English, have limited literacy, or find dense web forms hard to use. |
+| **Accessibility & Inclusion award** | Usable by people who cannot read English, have limited literacy, or find dense web forms hard to use. Live captions (right-to-left for Urdu and Pashto, announced to screen readers) support users who are hard of hearing. |
 
 ## Safety and trust by design
 
@@ -71,6 +71,7 @@ Rahbar replaces the form, the jargon and the middleman with an agent you can **t
 - **Demo mode only ever saves a draft.**
 - **The user sees what the agent does,** through live screenshots of the IRIS browser.
 - **No tax data in logs.** Server logs record method, path and status only, never request bodies.
+- **Credentials protected at rest.** Login passwords are stored only as salted scrypt hashes. IRIS passwords are encrypted with AES-256-GCM and decrypted only by the automation server at login time.
 - **Scoped automation.** Items that IRIS needs extra identifiers for (bank IBAN, vehicle registration, property details, inheritance, gifts) are collected but flagged for the user to add on IRIS. The agent never guesses them.
 
 ---
@@ -198,7 +199,7 @@ python src/run_automation_server.py
 
 ```bash
 cd frontend
-pnpm install
+pnpm install                         # exact versions from pnpm-lock.yaml
 cp .env.example .env.local           # then fill in the values
 pnpm dev                             # http://localhost:3000
 ```
@@ -228,6 +229,7 @@ The repository ships with **no credentials**. Copy the `.env.example` templates 
 | `MONGODB_DATABASE_NAME` | no | Default `users_auth` |
 | `BACKEND_AUTOMATION_URL` | yes | Automation server URL; default `http://localhost:8000` |
 | `AUTOMATION_API_KEY` | no | Shared secret sent to the automation server; must match the backend value |
+| `IRIS_ENCRYPTION_KEY` | in production | Base64 of 32 bytes. Encrypts IRIS passwords at signup; must match the backend value. Without it, local development stores them unencrypted with a warning. |
 
 ### `backend/.env`
 
@@ -240,7 +242,7 @@ The repository ships with **no credentials**. Copy the `.env.example` templates 
 | `ALLOWED_ORIGINS` | automation | CORS origins, comma-separated |
 | `FRONTEND_URL` | automation | Default `http://localhost:3000` |
 | `AUTOMATION_API_KEY` | automation | If set, every `/api/automation/*` call must send the matching `X-Rahbar-Key` header |
-| `IRIS_ENCRYPTION_KEY` | automation | Base64 of 32 bytes. Only needed if IRIS passwords are stored encrypted (`enc:v1:...`). |
+| `IRIS_ENCRYPTION_KEY` | automation | Base64 of 32 bytes. Decrypts IRIS passwords; must match the frontend value. Generate with `python -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"` |
 | `IRIS_HEADLESS` | automation | Keep `false`, because FBR blocks headless Chromium |
 
 ## Deploying
@@ -249,7 +251,7 @@ The repository ships with **no credentials**. Copy the `.env.example` templates 
 - **Automation server:** Railway or Render, with the root directory set to `backend/`. These use `Dockerfile.automation` and `railway.json`. The container starts Xvfb so Chromium runs headed, which IRIS requires. Health check: `/health`.
 - **Voice agent:** LiveKit Cloud. From `backend/`, run `lk agent create`, which generates a `livekit.toml` for your project and builds from `Dockerfile`. Then set the secrets with `lk agent secret set --from-file .env`.
 
-Point `BACKEND_AUTOMATION_URL` on the frontend at the deployed automation server, and set the same `AUTOMATION_API_KEY` on both.
+Point `BACKEND_AUTOMATION_URL` on the frontend at the deployed automation server, and set the same `AUTOMATION_API_KEY` and `IRIS_ENCRYPTION_KEY` on both.
 
 ## Troubleshooting
 
@@ -266,7 +268,7 @@ Point `BACKEND_AUTOMATION_URL` on the frontend at the deployed automation server
 
 This is a buildathon build, and these are next on the list before handling real taxpayers at scale:
 
-- Login passwords are compared in plaintext and IRIS passwords are stored as entered. `backend/src/secret_crypto.py` provides encryption for IRIS passwords; login passwords still need hashing.
+- Sessions are kept in the browser after login; server-side sessions or JWTs are next.
 - Only the salaried-individual path of the 114(1) return is automated. Business income and rental schedules are collected as income sources but not filled.
 - Automation depends on IRIS's current page structure. All selectors live in one file so they are quick to update.
 

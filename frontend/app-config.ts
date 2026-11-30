@@ -1,7 +1,7 @@
 import type { AppConfig } from "./lib/types";
 
 export const APP_CONFIG_DEFAULTS: AppConfig = {
-  companyName: "LiveKit",
+  companyName: "Rahbar",
   pageTitle: "Rahbar",
   pageDescription: "Urdu and Pashto voice assistant for filing your FBR tax return",
 
@@ -10,9 +10,9 @@ export const APP_CONFIG_DEFAULTS: AppConfig = {
   supportsScreenShare: false,
   isPreConnectBufferEnabled: true,
 
-  logo: "/lk-logo.svg",
+  logo: "/rahbar.png",
   accent: "#002cf2",
-  logoDark: "/lk-logo-dark.svg",
+  logoDark: "/rahbar.png",
   accentDark: "#1fd5f9",
   startButtonText: "Start call",
 

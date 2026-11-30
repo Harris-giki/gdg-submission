@@ -59,14 +59,14 @@ async def entrypoint(ctx: agents.JobContext):
     # Connect to the room
     await ctx.connect()
 
-    # Wait for a SIP participant
+    # Wait for the user to join the room
     participant = await ctx.wait_for_participant()
 
     # Create provider instances
     Providers = create_provider_instances(metadata)
     if not Providers:
         raise RuntimeError(
-            "[Randiance][Error] ---> Failed to create provider instances")
+            "[Rahbar] Failed to create provider instances")
 
     # Create agent session
     # Note: EnglishModel() doesn't support Urdu, so we use VAD-only turn detection

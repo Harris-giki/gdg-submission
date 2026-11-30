@@ -18,7 +18,7 @@ class Server:
 
 
 @dataclass
-class RadianceTool:
+class HttpTool:
     id: str
     createdAt: datetime
     updatedAt: datetime
@@ -33,7 +33,7 @@ def build_raw_tools(raw_tools: list | None):
     if not raw_tools:
         return None
 
-    def create_http_tool(tool: RadianceTool):
+    def create_http_tool(tool: HttpTool):
         # Create HTTP tool handler function
         async def http_tool_handler(raw_arguments: dict[str, object], context: RunContext):
             try:
@@ -55,7 +55,7 @@ def build_raw_tools(raw_tools: list | None):
 
                 return response.json()
             except Exception as e:
-                print("[Radiance] ---> Error", e)
+                print("[Rahbar] HTTP tool error:", e)
                 return f"Error: {e}"
 
         # Return the function tool

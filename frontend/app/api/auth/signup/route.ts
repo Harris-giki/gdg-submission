@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hashPassword, protectIrisPassword } from "@/lib/crypto";
 import { dbErrorMessage, getUsersCollection } from "@/lib/mongodb";
 
 export async function POST(req: Request) {
@@ -70,16 +71,29 @@ export async function POST(req: Request) {
       );
     }
 
+    let irisPass: string;
+    try {
+      irisPass = protectIrisPassword(irisPortalPassword || password);
+    } catch (error) {
+      console.error("Signup configuration error:", error);
+      return NextResponse.json(
+        { error: "Server configuration error" },
+        { status: 500 },
+      );
+    }
+
     // Create new user document
     const userData = {
       name: name.trim(),
       email: normalizedEmail,
       cnic: normalizedCnic, // Store CNIC without dashes
       phone: phone.trim(),
-      password: password, // In production, this should be hashed
+      // One-way scrypt hash; the plaintext login password is never stored
+      password: await hashPassword(password),
       // Lowercased: the backend looks users up by lowercased iris_email
       iris_email: irisPortalEmail?.trim().toLowerCase() || normalizedEmail,
-      iris_pass: irisPortalPassword || password,
+      // AES-256-GCM encrypted; the automation server decrypts it to log in to IRIS
+      iris_pass: irisPass,
       createdAt: new Date(),
       updatedAt: new Date(),
     };

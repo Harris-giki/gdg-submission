@@ -41,10 +41,11 @@ export const SessionView = ({
   const { state: agentState } = useVoiceAssistant();
   const [chatOpen, setChatOpen] = useState(false);
   const { messages, send } = useChatAndTranscription();
+  const latestMessage = messages[messages.length - 1];
   const room = useRoomContext();
 
   useDebugMode({
-    enabled: process.env.NODE_END !== "production",
+    enabled: process.env.NODE_ENV !== "production",
   });
 
   async function handleSendMessage(message: string) {
@@ -63,18 +64,7 @@ export const SessionView = ({
           toastAlert({
             title: "Session ended",
             description: (
-              <p className="w-full">
-                {reason}
-                <a
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href="https://docs.livekit.io/agents/start/voice-ai/"
-                  className="whitespace-nowrap underline"
-                >
-                  See quickstart guide
-                </a>
-                .
-              </p>
+              <p className="w-full">{reason}Please try starting the call again.</p>
             ),
           });
           room.disconnect();
@@ -171,6 +161,26 @@ export const SessionView = ({
                   Agent is listening, ask it a question
                 </p>
               </motion.div>
+            )}
+
+            {/* Live captions: the latest spoken line, for users who are hard of hearing or in a noisy place */}
+            {sessionStarted && !chatOpen && latestMessage && (
+              <div
+                aria-live="polite"
+                className="pointer-events-none absolute inset-x-0 bottom-full mb-4 flex justify-center px-2"
+              >
+                <div className="bg-background/90 max-w-xl rounded-2xl px-4 py-2 text-center shadow-sm">
+                  <span className="text-muted-foreground block text-xs font-semibold uppercase">
+                    {latestMessage.from?.isLocal ? "You" : "Rahbar"}
+                  </span>
+                  <p
+                    dir="auto"
+                    className="text-foreground line-clamp-3 text-lg leading-relaxed"
+                  >
+                    {latestMessage.message}
+                  </p>
+                </div>
+              </div>
             )}
 
             <AgentControlBar

@@ -1,4 +1,10 @@
 import { NextResponse } from "next/server";
+import {
+  hashPassword,
+  isHashed,
+  legacyPasswordMatches,
+  verifyPassword,
+} from "@/lib/crypto";
 import { dbErrorMessage, getUsersCollection } from "@/lib/mongodb";
 
 export async function POST(req: Request) {
@@ -14,15 +20,12 @@ export async function POST(req: Request) {
 
     const users = await getUsersCollection();
 
-    // Check if user exists with matching email and password
     const user = await users.findOne(
-      {
-        email: email.toLowerCase().trim(),
-        password: password, // In production, this should be hashed
-      },
+      { email: String(email).toLowerCase().trim() },
       {
         projection: {
           email: 1,
+          password: 1,
           iris_email: 1,
           name: 1,
           full_name: 1,
@@ -32,7 +35,26 @@ export async function POST(req: Request) {
       },
     );
 
-    if (!user) {
+    let valid = false;
+    if (user) {
+      if (isHashed(user.password)) {
+        valid = await verifyPassword(String(password), user.password);
+      } else if (legacyPasswordMatches(String(password), user.password)) {
+        // Account created before hashing was added: upgrade it to a hash now
+        valid = true;
+        await users.updateOne(
+          { _id: user._id },
+          {
+            $set: {
+              password: await hashPassword(String(password)),
+              updatedAt: new Date(),
+            },
+          },
+        );
+      }
+    }
+
+    if (!user || !valid) {
       return NextResponse.json(
         { error: "Invalid credentials. Please try again." },
         { status: 401 },
