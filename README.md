@@ -124,6 +124,7 @@ The system runs as three processes:
 ```
 Rahbar-gdg-hackathon/
 ├── README.md
+├── google-voice-agent/       Gemini Live API voice pipeline (alternative to LiveKit + OpenAI)
 ├── frontend/                 Next.js 16 + React 19 + Tailwind 4 web app
 │   ├── app/api/              server routes: auth, LiveKit token, automation relay
 │   ├── components/           UI (login, signup, voice session, automation progress)
@@ -143,7 +144,13 @@ Rahbar-gdg-hackathon/
 
 ## Google Cloud usage
 
-_Coming soon. Details on how the Google Cloud credits are used will be added here._
+Rahbar has a second, fully-Google voice pipeline in [`google-voice-agent/`](google-voice-agent/README.md), built on the **Gemini Live API**. One native-audio Gemini model hears the caller, reasons, calls Rahbar's tools and speaks back in Urdu or Pashto. It replaces the LiveKit room and the separate OpenAI speech-to-text, LLM and text-to-speech models.
+
+- Runs on **Vertex AI** under a Google Cloud project, so it uses our Google Cloud credits, or with a Gemini API key from Google AI Studio.
+- Uses the same interview, the same tools and the same `automation_trigger` hand-off as the LiveKit agent, and plugs into the same IRIS automation server.
+- Ships with a Dockerfile for **Cloud Run**.
+
+The original LiveKit agent (`backend/`) is unchanged. See [`google-voice-agent/README.md`](google-voice-agent/README.md) for setup.
 
 ---
 

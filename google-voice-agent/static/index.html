@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rahbar · Gemini Live</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<main>
+  <header>
+    <h1>Rahbar <span>رہبر</span></h1>
+    <p>Voice-first tax filing on the <b>Gemini Live API</b>. Speak Urdu or Pashto.</p>
+  </header>
+
+  <section class="call">
+    <label>IRIS email (optional, needed to start the IRIS automation)
+      <input id="email" type="email" placeholder="you@example.com" autocomplete="email" />
+    </label>
+    <div class="row">
+      <button id="start">Start call</button>
+      <button id="stop" disabled>End call</button>
+      <span id="status">idle</span>
+    </div>
+    <form id="typed" class="row" hidden>
+      <input id="typedText" placeholder="Or type to Rahbar (for testing without a mic)" />
+      <button>Send</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Conversation</h2>
+    <div id="captions" dir="auto"></div>
+  </section>
+
+  <section id="auto" hidden>
+    <h2>Filing on FBR IRIS</h2>
+    <p id="step"></p>
+    <img id="shot" alt="Live screenshot of the IRIS browser" />
+    <form id="captcha" hidden>
+      <img id="captchaImg" alt="IRIS CAPTCHA" />
+      <input id="captchaAns" placeholder="Type the CAPTCHA" autocomplete="off" />
+      <button>Send</button>
+    </form>
+    <div id="review" hidden>
+      <pre id="reviewText"></pre>
+      <button data-d="submit">Submit return</button>
+      <button data-d="draft">Keep as draft</button>
+    </div>
+    <details><summary>Return data sent to the automation</summary><pre id="taxData"></pre></details>
+  </section>
+
+  <section>
+    <h2>Agent events</h2>
+    <pre id="events"></pre>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
