@@ -9,7 +9,7 @@
 | **Live app** | **https://rahbar.vercel.app** |
 | **Category fit** | Agents of Change · **Best Local Solution** · **Accessibility & Inclusion** |
 | **Agent type** | Single tool-using **voice agent** (speech in, speech out) that drives a browser-automation executor, with a human approval step before anything is submitted |
-| **Google Cloud credits** | See [Google Cloud usage](#google-cloud-usage) |
+| **Google AI** | Callers can pick **Google voice** (Gemini Live) instead of OpenAI. See [Google voice (Gemini Live)](#google-voice-gemini-live) |
 
 ---
 
@@ -36,7 +36,7 @@ Rahbar replaces the form, the jargon and the middleman with an agent you can **t
 
 ### How it works end to end
 
-1. **Sign up and call.** The user signs up and starts a voice call in the browser.
+1. **Sign up and call.** The user signs up, presses **File Tax Returns**, picks OpenAI or Google voice, and starts a voice call in the browser.
 2. **Interview.** The agent greets the user in Urdu and asks for income sources, salary components, Zakat and tuition deductions, assets, liabilities, last year's net assets, remittances and expenses. It asks one question at a time, in the same order as the IRIS form, and confirms each answer back. If the user speaks Pashto, the agent replies entirely in Pashto.
 3. **Validate.** The agent calls its `check_wealth_reconciliation` tool. If the wealth statement does not balance, it explains the gap in plain Urdu, asks which figure to correct, and checks again until the gap is zero.
 4. **Confirm.** The agent reads back a spoken summary and asks for explicit confirmation.
@@ -124,7 +124,7 @@ The system runs as three processes:
 ```
 Rahbar-gdg-hackathon/
 ├── README.md
-├── google-voice-agent/       Gemini Live API voice pipeline (alternative to LiveKit + OpenAI)
+├── google-voice-agent/       Standalone Gemini Live experiment (the main app's Google voice is in backend/)
 ├── frontend/                 Next.js 16 + React 19 + Tailwind 4 web app
 │   ├── app/api/              server routes: auth, LiveKit token, automation relay
 │   ├── components/           UI (login, signup, voice session, automation progress)
@@ -142,15 +142,19 @@ Rahbar-gdg-hackathon/
 
 ---
 
-## Google Cloud usage
+## Google voice (Gemini Live)
 
-Rahbar has a second, fully-Google voice pipeline in [`google-voice-agent/`](google-voice-agent/README.md), built on the **Gemini Live API**. One native-audio Gemini model hears the caller, reasons, calls Rahbar's tools and speaks back in Urdu or Pashto. It replaces the LiveKit room and the separate OpenAI speech-to-text, LLM and text-to-speech models.
+When the user presses **File Tax Returns**, Rahbar asks which voice to use:
 
-- Runs on **Vertex AI** under a Google Cloud project, so it uses our Google Cloud credits, or with a Gemini API key from Google AI Studio.
-- Uses the same interview, the same tools and the same `automation_trigger` hand-off as the LiveKit agent, and plugs into the same IRIS automation server.
-- Ships with a Dockerfile for **Cloud Run**.
+- **OpenAI voice:** three models in a row: `gpt-4o-transcribe` (speech-to-text), `gpt-5.4-mini` (LLM) and `gpt-4o-mini-tts` (voice).
+- **Google voice:** one **Gemini Live** native-audio model (`gemini-3.1-flash-live-preview`) hears the caller, reasons, calls Rahbar's tools and speaks back in Urdu or Pashto.
 
-The original LiveKit agent (`backend/`) is unchanged. See [`google-voice-agent/README.md`](google-voice-agent/README.md) for setup.
+Both run inside the same LiveKit agent (`backend/src/agent.py`), with the same interview, the same tools (`check_wealth_reconciliation`, `trigger_tax_automation_with_user_data`) and the same hand-off to the IRIS automation server. The choice travels with the call as the LiveKit participant attribute `voice_provider`, and the agent builds the matching session. The Google path lives in `backend/src/agent_utils/google_voice.py` and uses `livekit-plugins-google`.
+
+- **Credentials:** Rahbar runs Google voice on the **Gemini API** with a key from Google AI Studio (`GOOGLE_API_KEY`). The code also supports **Vertex AI** (`GOOGLE_CLOUD_PROJECT` plus a service-account key in `GOOGLE_CREDENTIALS_JSON`) for a project with billing enabled. No Google Cloud credits were spent: the credit we had expired before we could use it.
+- **Fallback:** if no Google credentials are set, a caller who picks Google voice is served by OpenAI instead, so the call still works.
+
+[`google-voice-agent/`](google-voice-agent/README.md) is an earlier standalone experiment: a Gemini Live server with its own web page and a Dockerfile for **Cloud Run**, without LiveKit. The main app uses the integrated option above.
 
 ---
 
@@ -169,6 +173,7 @@ You also need:
 
 - A **LiveKit Cloud** project (free tier): `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`. Create one at https://cloud.livekit.io.
 - An **OpenAI API key**. The voice agent uses `gpt-4o-transcribe` (speech-to-text), `gpt-5.4-mini` (LLM) and `gpt-4o-mini-tts` (voice). Models are configured in `backend/src/agent_utils/default_agent.py`.
+- *(Optional)* A **Gemini API key** from https://aistudio.google.com/apikey for the Google voice option. Without it, Google voice falls back to OpenAI.
 - *(Optional)* An **FBR IRIS account** (CNIC + password), only if you want the automation to log in to the real portal.
 
 ### 1. MongoDB
@@ -242,7 +247,8 @@ The repository ships with **no credentials**. Copy the `.env.example` templates 
 
 | Variable | Used by | Description |
 |---|---|---|
-| `OPENAI_API_KEY` | voice agent | STT, LLM and TTS |
+| `OPENAI_API_KEY` | voice agent | STT, LLM and TTS (OpenAI voice) |
+| `GOOGLE_API_KEY` | voice agent | Gemini Live for the Google voice option (optional) |
 | `LIVEKIT_URL` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | voice agent | Same project as the frontend |
 | `MONGODB_CONNECTION_STRING` | automation | Reads the user's IRIS credentials and records automation stats |
 | `MONGODB_DATABASE_NAME` | automation | Default `users_auth` |
@@ -281,7 +287,7 @@ This is a buildathon build, and these are next on the list before handling real 
 
 ## Tech stack
 
-Next.js 16 · React 19 · Tailwind CSS 4 · LiveKit Agents 1.8 (Python) · OpenAI (gpt-4o-transcribe, gpt-5.4-mini, gpt-4o-mini-tts) · Silero VAD · FastAPI · Playwright · MongoDB · Docker
+Next.js 16 · React 19 · Tailwind CSS 4 · LiveKit Agents 1.8 (Python) · OpenAI (gpt-4o-transcribe, gpt-5.4-mini, gpt-4o-mini-tts) · Google Gemini Live · Silero VAD · FastAPI · Playwright · MongoDB · Docker
 
 ## Team
 
