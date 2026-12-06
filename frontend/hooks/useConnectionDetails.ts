@@ -18,39 +18,43 @@ export default function useConnectionDetails(appConfig: AppConfig) {
   const [connectionDetails, setConnectionDetails] =
     useState<ConnectionDetails | null>(null);
 
-  const fetchConnectionDetails = useCallback(async () => {
-    setConnectionDetails(null);
-    const url = new URL(
-      process.env.NEXT_PUBLIC_CONN_DETAILS_ENDPOINT ??
-        "/api/connection-details",
-      window.location.origin,
-    );
+  const fetchConnectionDetails = useCallback(
+    async (voiceProvider = "openai") => {
+      setConnectionDetails(null);
+      const url = new URL(
+        process.env.NEXT_PUBLIC_CONN_DETAILS_ENDPOINT ??
+          "/api/connection-details",
+        window.location.origin,
+      );
 
-    let data: ConnectionDetails;
-    try {
-      const res = await fetch(url.toString(), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Sandbox-Id": appConfig.sandboxId ?? "",
-        },
-        body: JSON.stringify({
-          room_config: appConfig.agentName
-            ? {
-                agents: [{ agent_name: appConfig.agentName }],
-              }
-            : undefined,
-        }),
-      });
-      data = await res.json();
-    } catch (error) {
-      console.error("Error fetching connection details:", error);
-      throw new Error("Error fetching connection details!");
-    }
+      let data: ConnectionDetails;
+      try {
+        const res = await fetch(url.toString(), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Sandbox-Id": appConfig.sandboxId ?? "",
+          },
+          body: JSON.stringify({
+            voice_provider: voiceProvider,
+            room_config: appConfig.agentName
+              ? {
+                  agents: [{ agent_name: appConfig.agentName }],
+                }
+              : undefined,
+          }),
+        });
+        data = await res.json();
+      } catch (error) {
+        console.error("Error fetching connection details:", error);
+        throw new Error("Error fetching connection details!");
+      }
 
-    setConnectionDetails(data);
-    return data;
-  }, []);
+      setConnectionDetails(data);
+      return data;
+    },
+    [],
+  );
 
   useEffect(() => {
     fetchConnectionDetails();
@@ -74,13 +78,20 @@ export default function useConnectionDetails(appConfig: AppConfig) {
     return expiresAt <= now;
   }, [connectionDetails?.participantToken]);
 
-  const existingOrRefreshConnectionDetails = useCallback(async () => {
-    if (isConnectionDetailsExpired() || !connectionDetails) {
-      return fetchConnectionDetails();
-    } else {
-      return connectionDetails;
-    }
-  }, [connectionDetails, fetchConnectionDetails, isConnectionDetailsExpired]);
+  const existingOrRefreshConnectionDetails = useCallback(
+    async (voiceProvider = "openai") => {
+      if (
+        isConnectionDetailsExpired() ||
+        !connectionDetails ||
+        connectionDetails.voiceProvider !== voiceProvider
+      ) {
+        return fetchConnectionDetails(voiceProvider);
+      } else {
+        return connectionDetails;
+      }
+    },
+    [connectionDetails, fetchConnectionDetails, isConnectionDetailsExpired],
+  );
 
   return {
     connectionDetails,

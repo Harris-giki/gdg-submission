@@ -16,6 +16,10 @@ import { Login } from "@/components/login";
 import { Signup } from "@/components/signup";
 import { Dashboard } from "@/components/dashboard";
 import { AutomationProgress } from "@/components/automation-progress";
+import {
+  type VoiceProvider,
+  VoiceProviderDialog,
+} from "@/components/voice-provider-dialog";
 import { DEMO_TAX_DATA, type TaxData } from "@/lib/tax-data";
 import useConnectionDetails from "@/hooks/useConnectionDetails";
 import type { AppConfig } from "@/lib/types";
@@ -38,6 +42,8 @@ export function App({ appConfig }: AppProps) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showDashboard, setShowDashboard] = useState(false);
   const [sessionStarted, setSessionStarted] = useState(false);
+  const [voiceProvider, setVoiceProvider] = useState<VoiceProvider>("openai");
+  const [showVoiceChoice, setShowVoiceChoice] = useState(false);
   const [showAutomation, setShowAutomation] = useState(false);
   const [automationSessionId, setAutomationSessionId] = useState<string>("");
   const [automationKey, setAutomationKey] = useState<string>("");
@@ -154,7 +160,11 @@ export function App({ appConfig }: AppProps) {
         const message = JSON.parse(messageStr);
         console.log("[App] 📦 Parsed message:", message);
 
-        if (message.action === "start_automation" && message.tax_data) {
+        // The agent sends {type: "automation_trigger"}; older agent builds sent {action: "start_automation"}
+        const isAutomationTrigger =
+          message.type === "automation_trigger" ||
+          message.action === "start_automation";
+        if (isAutomationTrigger && message.tax_data) {
           console.log(
             "[App] ✅ Automation trigger received! Starting automation...",
           );
@@ -253,11 +263,12 @@ export function App({ appConfig }: AppProps) {
         room.localParticipant.setMicrophoneEnabled(true, undefined, {
           preConnectBuffer: appConfig.isPreConnectBufferEnabled,
         }),
-        existingOrRefreshConnectionDetails().then((connectionDetails) =>
-          room.connect(
-            connectionDetails.serverUrl,
-            connectionDetails.participantToken,
-          ),
+        existingOrRefreshConnectionDetails(voiceProvider).then(
+          (connectionDetails) =>
+            room.connect(
+              connectionDetails.serverUrl,
+              connectionDetails.participantToken,
+            ),
         ),
       ]).catch((error) => {
         if (aborted) {
@@ -282,6 +293,7 @@ export function App({ appConfig }: AppProps) {
   }, [
     room,
     sessionStarted,
+    voiceProvider,
     appConfig.isPreConnectBufferEnabled,
     existingOrRefreshConnectionDetails,
   ]);
@@ -329,7 +341,24 @@ export function App({ appConfig }: AppProps) {
     setShowLogin(true);
   };
 
+  // "File Tax Returns" first asks which voice models to use for the call
   const handleDashboardStartCall = () => {
+    setShowVoiceChoice(true);
+  };
+
+  const handleVoiceProviderSelect = async (provider: VoiceProvider) => {
+    setShowVoiceChoice(false);
+    setVoiceProvider(provider);
+    try {
+      // Get a token for this provider first so the call connects to one room only
+      await existingOrRefreshConnectionDetails(provider);
+    } catch {
+      toastAlert({
+        title: "Could not start the call",
+        description: "Please try again",
+      });
+      return;
+    }
     setShowDashboard(false);
     setSessionStarted(true);
   };
@@ -522,6 +551,12 @@ export function App({ appConfig }: AppProps) {
           ease: "linear",
           delay: showAutomationPage ? 0.5 : 0,
         }}
+      />
+
+      <VoiceProviderDialog
+        open={showVoiceChoice}
+        onSelect={handleVoiceProviderSelect}
+        onClose={() => setShowVoiceChoice(false)}
       />
 
       <Toaster />

@@ -19,7 +19,11 @@ export type ConnectionDetails = {
   roomName: string;
   participantName: string;
   participantToken: string;
+  voiceProvider: VoiceProvider;
 };
+
+const VOICE_PROVIDERS = ["openai", "google"] as const;
+type VoiceProvider = (typeof VOICE_PROVIDERS)[number];
 
 export async function POST(req: Request) {
   try {
@@ -35,7 +39,16 @@ export async function POST(req: Request) {
 
     // Parse agent configuration from request body
     const body = await req.json();
-    const agentName: string = body?.room_config?.agents?.[0]?.agent_name;
+    // LIVEKIT_AGENT_NAME sends calls to a named agent (e.g. a local test copy); unset = automatic dispatch
+    const agentName: string =
+      body?.room_config?.agents?.[0]?.agent_name ??
+      process.env.LIVEKIT_AGENT_NAME;
+    // The agent reads this attribute to pick OpenAI or Google (Gemini Live) voice models
+    const voiceProvider: VoiceProvider = VOICE_PROVIDERS.includes(
+      body?.voice_provider,
+    )
+      ? body.voice_provider
+      : "openai";
 
     // Generate participant token
     const participantName = "user";
@@ -43,7 +56,11 @@ export async function POST(req: Request) {
     const roomName = `voice_assistant_room_${Math.floor(Math.random() * 10_000)}`;
 
     const participantToken = await createParticipantToken(
-      { identity: participantIdentity, name: participantName },
+      {
+        identity: participantIdentity,
+        name: participantName,
+        attributes: { voice_provider: voiceProvider },
+      },
       roomName,
       agentName,
     );
@@ -54,6 +71,7 @@ export async function POST(req: Request) {
       roomName,
       participantToken: participantToken,
       participantName,
+      voiceProvider,
     };
     const headers = new Headers({
       "Cache-Control": "no-store",

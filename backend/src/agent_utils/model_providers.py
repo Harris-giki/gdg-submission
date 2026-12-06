@@ -3,8 +3,8 @@ Centralized imports and mappings for all LiveKit providers
 Static imports required by LiveKit framework (must be on main thread)
 """
 
-# OpenAI powers the LLM, STT and TTS
-from livekit.plugins import openai
+# OpenAI powers the LLM, STT and TTS; Google powers the optional Gemini Live voice
+from livekit.plugins import google, openai  # noqa: F401  (google must load on the main thread)
 
 
 class ProviderMappings:
